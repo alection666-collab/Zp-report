@@ -90,6 +90,14 @@ details summary{font-weight:700;cursor:pointer}
 .mb{flex:1;padding:9px 6px;font-size:14px;font-weight:700;border-radius:10px;border:1px solid var(--ln);background:var(--sf);color:var(--tx)}
 .mb.on{background:var(--ac);border-color:var(--ac);color:var(--tt);transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.35),inset 0 3px 6px rgba(0,0,0,.28)}
 .pn[hidden]{display:none}
+/* ---- значок копирования ---- */
+.rcard{position:relative;margin-top:6px}
+.rcard summary{padding:8px 56px 8px 0}
+.ic{position:absolute;top:10px;right:12px;width:42px;height:42px;padding:0;border-radius:12px;border:1px solid var(--ln);background:var(--bg);color:var(--ac);display:flex;align-items:center;justify-content:center}
+.ic .i2{display:none}
+.ic.done{background:var(--ac);border-color:var(--ac);color:var(--tt)}
+.ic.done .i1{display:none}
+.ic.done .i2{display:block}
 /* ---- оформление ---- */
 .pals{display:flex;flex-wrap:wrap;gap:14px;padding:4px 4px 10px}
 .sw{width:46px;height:46px;border-radius:50%;border:2px solid rgba(255,255,255,.55);padding:0}
@@ -179,7 +187,12 @@ button:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.30),0 2px
 </div>
 <input type="file" id="imp" accept=".json,application/json" hidden>
 <div class="ok" id="ok"></div>
-<div class="card" style="margin-top:6px"><details><summary>Текст отчёта</summary><pre id="rep"></pre></details></div>
+<div class="card rcard"><details><summary>Текст отчёта</summary><pre id="rep"></pre></details>
+  <button class="ic" data-a="copy" aria-label="Скопировать отчёт" title="Скопировать отчёт">
+    <svg class="i1" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2.5"/><path d="M5 15V6.5A2.5 2.5 0 0 1 7.5 4H15"/></svg>
+    <svg class="i2" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+  </button>
+</div>
 </main>
 
 <datalist id="evnames"></datalist>
@@ -351,7 +364,7 @@ document.addEventListener("click",function(ev){
  else if(a==="delTrip"){S.trips.splice(i,1);renderTrips()}
  else if(a==="addExp"){S.exps.push({d:"",t:"",a:""});renderExps()}
  else if(a==="delExp"){S.exps.splice(i,1);renderExps()}
- else if(a==="copy"){copyText(report());return}
+ else if(a==="copy"){copyText(report());b.classList.add("done");setTimeout(function(){b.classList.remove("done")},1600);return}
  else if(a==="export"){exportData();return}
  else if(a==="import"){$("imp").click();return}
  else if(a==="reset"){if(confirm("Очистить всё и начать новый период?")){S=fresh();$("ok").textContent="";renderAll();return}else return}
