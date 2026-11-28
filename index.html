@@ -148,7 +148,7 @@ button:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.30),0 2px
   <div class="pals" id="pals"></div>
 </div></div>
 
-<p class="hint">Нажмите на число, чтобы заполнить день.</p>
+<p class="hint">Нажмите на число, чтобы заполнить день. Запись сохраняется кнопкой «Готово».</p>
 <div id="cal"></div>
 
 <div class="mini">
@@ -202,7 +202,7 @@ button:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.30),0 2px
     <div class="hd"><h2 id="shT"></h2><button class="x" data-a="close" aria-label="Закрыть">×</button></div>
     <div id="shB"></div>
     <button class="add" data-a="addEntry">+ Ещё площадка в этот день</button>
-    <button class="pri" data-a="close">Готово</button>
+    <button class="pri" data-a="save">Готово</button>
   </div>
 </div>
 
@@ -270,27 +270,42 @@ function renderCal(){
   h+="</div>";m=new Date(y,mo+1,1)}
  $("cal").innerHTML=h}
 
-/* ---- окно дня ---- */
+/* ---- окно дня (черновик, сохраняется по «Готово») ---- */
+var DR=[],ORIG="",DISC=false;
+var ASK="Закрыть без сохранения? Введённое в этом окне будет потеряно.";
+function dirty(){return JSON.stringify(DR)!==ORIG}
 function renderSheet(){
- var d=pd(cur),h="",tot=0;
+ var d=pd(cur),h="";
  $("shT").textContent=d.toLocaleDateString("ru-RU",{day:"numeric",month:"long",weekday:"long"});
- dayEntries(cur).forEach(function(i){
-  var e=S.days[i],pf="days."+i+".";tot+=num(e.a);
+ DR.forEach(function(e,i){
+  var pf="draft."+i+".";
   h+='<div class="ent"><p class="lb">Площадка</p><input list="evnames" placeholder="Название — впишите любое" value="'+esc(e.name)+'" data-p="'+pf+'name" style="margin-bottom:10px"><div class="chips">';
   CODES.forEach(function(k){h+='<button class="chip'+(k==="Деж"?" dz":"")+(e.c.indexOf(k)>-1?" on":"")+'" data-a="chip" data-i="'+i+'" data-k="'+k+'">'+k+'</button>'});
   h+='</div><div class="g2" style="margin-bottom:0"><div><p class="lb">Сумма за день</p><input type="number" inputmode="numeric" placeholder="0" value="'+esc(e.a)+'" data-p="'+pf+'a"></div><div><p class="lb">Расходы за день</p><input type="number" inputmode="numeric" placeholder="0" value="'+esc(e.e)+'" data-p="'+pf+'e"></div></div><button class="dl" data-a="delEntry" data-i="'+i+'">Удалить запись</button></div>'});
  $("shB").innerHTML=h}
 function openDay(d){
- cur=d;
- if(!dayEntries(d).length)S.days.push({d:d,name:lastName(d),c:[],a:"",e:"",m:false});
+ cur=d;DR=[];
+ S.days.forEach(function(e){if(e.d===d)DR.push(JSON.parse(JSON.stringify(e)))});
+ if(!DR.length)DR.push({d:d,name:lastName(d),c:[],a:"",e:"",m:false});
+ ORIG=JSON.stringify(DR);
  renderSheet();$("sheet").classList.add("open");document.body.classList.add("lock");
  try{history.pushState({s:1},"")}catch(e){}}
-function doClose(){
- S.days=S.days.filter(function(e){return !emptyE(e)});
- cur=null;$("sheet").classList.remove("open");document.body.classList.remove("lock");
- renderCal();calc()}
-function closeBtn(){if(history.state&&history.state.s){history.back()}else if(cur)doClose()}
-window.addEventListener("popstate",function(){if(cur)doClose()});
+function hideSheet(){cur=null;DR=[];ORIG="";$("sheet").classList.remove("open");document.body.classList.remove("lock")}
+function commitDay(){
+ var d=cur;
+ S.days=S.days.filter(function(e){return e.d!==d});
+ DR.forEach(function(e){if(!emptyE(e)){S.days.push(e);addHist(e.name)}});
+ hideSheet();
+ if(history.state&&history.state.s){try{history.back()}catch(e){}}
+ calc()}
+function closeBtn(){
+ if(!cur)return;
+ if(dirty()&&!confirm(ASK))return;
+ if(history.state&&history.state.s){DISC=true;history.back()}else hideSheet()}
+window.addEventListener("popstate",function(){
+ if(!cur)return;
+ if(!DISC&&dirty()&&!confirm(ASK)){try{history.pushState({s:1},"")}catch(e){}return}
+ DISC=false;hideSheet()});
 document.addEventListener("keydown",function(ev){if(ev.key==="Escape"&&cur)closeBtn()});
 
 /* ---- командировки и расходы ---- */
@@ -340,26 +355,26 @@ function report(){
  return o.join("\n")}
 
 /* ---- события ---- */
-function setPath(path,v){var p=path.split("."),o=S;for(var i=0;i<p.length-1;i++)o=o[p[i]];o[p[p.length-1]]=v}
+function setPath(path,v){var p=path.split("."),o=path.indexOf("draft.")===0?{draft:DR}:S;for(var i=0;i<p.length-1;i++)o=o[p[i]];o[p[p.length-1]]=v}
 document.addEventListener("input",function(ev){
  var p=ev.target.getAttribute("data-p");if(!p)return;
  setPath(p,ev.target.value);
- var m=p.match(/^days\.(\d+)\.a$/);if(m){var r=S.days[m[1]];r.m=num(ev.target.value)!==auto(r)}
- calc()});
-document.addEventListener("change",function(ev){var p=ev.target.getAttribute("data-p");if(p&&/^days\.\d+\.name$/.test(p))addHist(ev.target.value)});
+ var m=p.match(/^draft\.(\d+)\.a$/);if(m){var r=DR[m[1]];r.m=num(ev.target.value)!==auto(r)}
+ if(p.indexOf("draft.")!==0)calc()});
 $("sheet").addEventListener("click",function(ev){if(ev.target===$("sheet"))closeBtn()});
 document.addEventListener("click",function(ev){
  var b=ev.target.closest("[data-a]");if(!b)return;
  var a=b.dataset.a,i=+b.dataset.i;
  if(a==="openDay"){openDay(b.dataset.d);return}
  if(a==="close"){closeBtn();return}
+ if(a==="save"){commitDay();return}
  if(a==="tog"){var g=b.dataset.g,t=b.dataset.t;OPEN[g]=OPEN[g]===t?null:t;renderPanels();return}
  if(a==="mode"){UI.mode=b.dataset.v;uiSave();return}
  if(a==="pal"){UI.h=+b.dataset.h;UI.s=+b.dataset.s;uiSave();return}
  if(a==="debtDir"){S.debtDir=b.dataset.v;renderDebt();calc();return}
- if(a==="addEntry"){S.days.push({d:cur,name:lastName(cur),c:[],a:"",e:"",m:false});renderSheet();return}
- if(a==="delEntry"){S.days.splice(i,1);renderSheet();calc();return}
- if(a==="chip"){var e=S.days[i],c=e.c,x=c.indexOf(b.dataset.k);if(x>-1)c.splice(x,1);else c.push(b.dataset.k);if(!e.m)e.a=c.length?String(auto(e)):"";renderSheet();calc();return}
+ if(a==="addEntry"){DR.push({d:cur,name:lastName(cur),c:[],a:"",e:"",m:false});renderSheet();return}
+ if(a==="delEntry"){DR.splice(i,1);renderSheet();return}
+ if(a==="chip"){var e=DR[i],c=e.c,x=c.indexOf(b.dataset.k);if(x>-1)c.splice(x,1);else c.push(b.dataset.k);if(!e.m)e.a=c.length?String(auto(e)):"";renderSheet();return}
  if(a==="addTrip"){S.trips.push({city:"",dates:"",a:"",pd:"",days:""});renderTrips()}
  else if(a==="delTrip"){S.trips.splice(i,1);renderTrips()}
  else if(a==="addExp"){S.exps.push({d:"",t:"",a:""});renderExps()}
@@ -370,13 +385,28 @@ document.addEventListener("click",function(ev){
  else if(a==="reset"){if(confirm("Очистить всё и начать новый период?")){S=fresh();$("ok").textContent="";renderAll();return}else return}
  calc()});
 
+function fname(){return "zp-"+(S.from||iso())+"_"+(S.to||iso())}
+function dl(name,mime,text){
+ var blob=new Blob([text],{type:mime}),a=document.createElement("a");
+ a.href=URL.createObjectURL(blob);a.download=name;
+ document.body.appendChild(a);a.click();document.body.removeChild(a);
+ setTimeout(function(){URL.revokeObjectURL(a.href)},5000)}
+function txtReport(){
+ var o=[];
+ o.push("ОТЧЁТ ДЛЯ ЗАРПЛАТЫ");o.push("Сохранено: "+dd(iso()));o.push("");
+ o.push(report());o.push("");
+ o.push("----- Подробности (для себя, в отчёт не входят) -----");
+ S.days.filter(function(e){return inP(e.d)&&!emptyE(e)}).sort(function(p,q){return p.d<q.d?-1:p.d>q.d?1:0}).forEach(function(e){
+  o.push(dd(e.d,1).slice(0,5)+"  "+((e.name||"").trim()||"Без названия")+"  "+codeStr(e.c)+"  "+num(e.a)+(num(e.e)?"  (расходы "+num(e.e)+")":""))});
+ S.exps.forEach(function(e){if(num(e.a))o.push("Расход: "+(e.d?e.d+" ":"")+(e.t||"")+" "+num(e.a))});
+ if(num(S.debt))o.push("Долг: "+(S.debtDir==="minus"?"я должен ":"мне должны ")+num(S.debt));
+ return o.join("\r\n")}
 function exportData(){
- var ok=$("ok");
+ var ok=$("ok"),n=fname();
  try{
-  var blob=new Blob([JSON.stringify({v:2,state:S,names:hist()})],{type:"application/json"});
-  var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="zp-backup-"+iso()+".json";
-  document.body.appendChild(a);a.click();document.body.removeChild(a);
-  ok.textContent="Копия сохранена в «Загрузки» (zp-backup-"+iso()+".json)";
+  dl(n+".json","application/json",JSON.stringify({v:2,state:S,names:hist()}));
+  setTimeout(function(){dl(n+".txt","text/plain;charset=utf-8","\ufeff"+txtReport())},600);
+  ok.textContent="Сохранено в «Загрузки»: "+n+".json (для восстановления) и "+n+".txt (отчёт для чтения). Если телефон спросит про несколько загрузок, нажмите «Разрешить».";
  }catch(e){ok.textContent="Не удалось сохранить файл"}}
 $("imp").addEventListener("change",function(ev){
  var f=ev.target.files[0],ok=$("ok");if(!f)return;
@@ -387,7 +417,7 @@ $("imp").addEventListener("change",function(ev){
   S=fix(d.state);
   try{localStorage.setItem("zp_names",JSON.stringify(d.names||[]))}catch(e){}
   renderAll();fillList();ok.textContent="Данные восстановлены";
- }catch(e){ok.textContent="Это не файл копии приложения"}ev.target.value=""};
+ }catch(e){ok.textContent="Это не файл копии. Выберите файл с расширением .json"}ev.target.value=""};
  r.readAsText(f)});
 function copyText(t){
  var ok=$("ok");
