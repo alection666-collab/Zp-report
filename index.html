@@ -96,6 +96,10 @@ details summary{font-weight:700;cursor:pointer}
 .mb small{display:block;font-size:11px;font-weight:700;opacity:.85}
 .mb.on,.gear.on{background:var(--ac);border-color:var(--ac);color:var(--tt);transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.35),inset 0 3px 6px rgba(0,0,0,.28)}
 .pn[hidden]{display:none}
+.pr{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.pl{flex:1;text-align:center;min-width:0}
+.pl b{font-size:17px}
+.arr{width:48px;height:48px;flex:none;padding:0;border-radius:14px;border:1px solid var(--ln);background:var(--bg);color:var(--ac);display:flex;align-items:center;justify-content:center}
 /* ---- значок копирования ---- */
 .rcard{position:relative;margin-top:6px}
 .rcard summary{padding:8px 56px 8px 0}
@@ -148,6 +152,11 @@ button:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.30),0 2px
 </div>
 
 <div class="card">
+  <div class="pr">
+    <button class="arr" data-a="pshift" data-v="-1" aria-label="Предыдущий период"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div class="pl"><span class="lb" style="display:block;margin:0">Период</span><b id="plabel"></b></div>
+    <button class="arr" data-a="pshift" data-v="1" aria-label="Следующий период"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
+  </div>
   <div class="g2" style="margin-bottom:0">
     <div><p class="lb">Период с</p><input type="date" data-p="from"></div>
     <div><p class="lb">по</p><input type="date" data-p="to"></div>
@@ -253,6 +262,27 @@ function addHist(n){n=(n||"").trim();if(!n)return;var h=hist().filter(function(x
 function fillList(){var o="";hist().forEach(function(n){o+='<option value="'+esc(n)+'">'});$("evnames").innerHTML=o}
 function lastName(d){var b=null;S.days.forEach(function(e){if(e.name&&e.d<=d&&(!b||e.d>=b.d))b=e});return b?b.name:""}
 
+/* ---- период ---- */
+var MG=["января","февраля","марта","апреля","мая","июня","июля","августа","сентября","октября","ноября","декабря"];
+var MS=["янв","фев","мар","апр","мая","июн","июл","авг","сен","окт","ноя","дек"];
+function periodLabel(){
+ if(!S.from||!S.to||S.from>S.to)return"выберите даты";
+ var a=pd(S.from),b=pd(S.to);
+ if(a.getFullYear()===b.getFullYear()&&a.getMonth()===b.getMonth())return a.getDate()+"–"+b.getDate()+" "+MG[b.getMonth()]+" "+b.getFullYear();
+ return a.getDate()+" "+MS[a.getMonth()]+(a.getFullYear()!==b.getFullYear()?" "+a.getFullYear():"")+" – "+b.getDate()+" "+MS[b.getMonth()]+" "+b.getFullYear()}
+function shiftPeriod(dir){
+ if(!S.from||!S.to||S.from>S.to)return;
+ var a=pd(S.from),b=pd(S.to),y=a.getFullYear(),m=a.getMonth(),da=a.getDate(),db=b.getDate();
+ var last=new Date(b.getFullYear(),b.getMonth()+1,0).getDate();
+ var same=a.getFullYear()===b.getFullYear()&&a.getMonth()===b.getMonth(),f,t;
+ if(same&&da===1&&db===last){f=new Date(y,m+dir,1);t=new Date(y,m+dir+1,0)}
+ else if(same&&da===1&&db===15){if(dir>0){f=new Date(y,m,16);t=new Date(y,m+1,0)}else{f=new Date(y,m-1,16);t=new Date(y,m,0)}}
+ else if(same&&da===16&&db===last){if(dir>0){f=new Date(y,m+1,1);t=new Date(y,m+1,15)}else{f=new Date(y,m,1);t=new Date(y,m,15)}}
+ else{var n=Math.round((b-a)/864e5)+1;f=new Date(y,m,da+dir*n);t=new Date(b.getFullYear(),b.getMonth(),db+dir*n)}
+ S.from=iso(f);S.to=iso(t);
+ document.querySelector('[data-p="from"]').value=S.from;document.querySelector('[data-p="to"]').value=S.to;
+ calc()}
+
 /* ---- календарь ---- */
 function kfmt(n){return n>=1000?(Math.round(n/100)/10).toString().replace(".",",")+"к":(n>0?String(n):"•")}
 function renderCal(){
@@ -342,6 +372,7 @@ function calc(){
   '<div class="row"><span>Работа</span><b>'+fmt(T.w)+'</b></div><div class="row"><span>Расходы</span><b>'+fmt(T.x)+'</b></div><div class="row"><span>Долг ('+(S.debtDir==="minus"?"я должен":"мне должны")+')</span><b>'+fmt(T.d)+'</b></div>'+
   '<div class="row" style="border-top:1px solid rgba(255,255,255,.25);margin-top:6px;padding-top:10px"><span>'+(T.t>=0?"Мне должны":"Я должен")+'</span></div><span class="big">'+fmt(Math.abs(T.t))+' ₽</span>';
  $("rep").textContent=report();
+ $("plabel").textContent=periodLabel();
  renderCal();save()}
 function report(){
  var T=totals(),o=[],g={},order=[];
@@ -372,6 +403,7 @@ $("sheet").addEventListener("click",function(ev){if(ev.target===$("sheet"))close
 document.addEventListener("click",function(ev){
  var b=ev.target.closest("[data-a]");if(!b)return;
  var a=b.dataset.a,i=+b.dataset.i;
+ if(a==="pshift"){shiftPeriod(+b.dataset.v);return}
  if(a==="openDay"){openDay(b.dataset.d);return}
  if(a==="close"){closeBtn();return}
  if(a==="save"){commitDay();return}
