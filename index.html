@@ -157,6 +157,9 @@ details summary{font-weight:700;cursor:pointer}
 @media (max-height:520px) and (orientation:landscape){
  .sh{max-height:96vh}
 }
+.chk{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:14px;color:var(--mu)}
+.chk input{width:20px;height:20px;flex:none;padding:0;accent-color:var(--ac)}
+.fresh{border-color:var(--ac)}
 /* ---- значок копирования ---- */
 .rcard{position:relative;margin-top:6px}
 .rcard summary{padding:8px 56px 8px 0}
@@ -213,6 +216,18 @@ button:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.30),0 2px
       <div class="pals" id="pals"></div>
     </div>
   </div></div>
+</div>
+
+<div class="card fresh" id="fresh" hidden>
+  <b>Данных пока нет</b>
+  <p class="lb" style="margin:6px 0 10px">Если вы уже вели отчёт, а браузер был очищен, восстановите данные из файла копии (.json). Копии лежат в папке «Загрузки».</p>
+  <div class="btns"><button data-a="import">Выбрать файл копии</button><button class="sec2" data-a="closeFresh">Закрыть</button></div>
+</div>
+
+<div class="card fresh" id="bkremind" hidden>
+  <b>Пора сохранить копию</b>
+  <p class="lb" style="margin:6px 0 10px">Прошла неделя с последней копии. Нажмите «Сохранить копию» и в окне выберите «Сохранить в Файлы».</p>
+  <div class="btns"><button data-a="export">Сохранить копию</button><button class="sec2" data-a="laterBk">Позже</button></div>
 </div>
 
 <div class="cols"><div class="c1">
@@ -273,6 +288,7 @@ button:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.30),0 2px
   <button class="sec2" data-a="export">Сохранить копию в файл</button>
   <button class="sec2" data-a="import">Восстановить из файла</button>
 </div>
+<label class="chk"><input type="checkbox" id="autoBk"><span id="bkinfo"></span></label>
 <input type="file" id="imp" accept=".json,application/json" hidden>
 <div class="ok" id="ok"></div>
 <div class="card rcard"><details><summary>Текст отчёта</summary><pre id="rep"></pre></details>
@@ -453,6 +469,7 @@ function renderExps(){
 
 /* ---- итоги и отчёт ---- */
 function calc(){
+ var fr=$("fresh");if(fr&&hasData())fr.hidden=true;
  S.trips.forEach(function(t,i){var el=document.querySelector('[data-sub="t'+i+'"]');if(el)el.textContent="Итого: "+fmt(tripSum(t))+" ₽"});
  var T=totals(),es=S.exps.reduce(function(s,e){return s+num(e.a)},0);
  $("bTrips").innerHTML="Командировка"+(S.trips.length?"<small>"+S.trips.length+"</small>":"");
@@ -496,6 +513,8 @@ $("sheet").addEventListener("click",function(ev){if(ev.target===$("sheet"))close
 document.addEventListener("click",function(ev){
  var b=ev.target.closest("[data-a]");if(!b)return;
  var a=b.dataset.a,i=+b.dataset.i;
+ if(a==="laterBk"){try{localStorage.setItem("zp_snooze",String(Date.now()+864e5))}catch(e){}$("bkremind").hidden=true;return}
+ if(a==="closeFresh"){$("fresh").hidden=true;FRESH=false;return}
  if(a==="pshift"){shiftPeriod(+b.dataset.v);return}
  if(a==="openDay"){openDay(b.dataset.d);return}
  if(a==="close"){closeBtn();return}
@@ -534,13 +553,51 @@ function txtReport(){
  S.exps.forEach(function(e){if(num(e.a))o.push("Расход: "+(e.d?e.d+" ":"")+(e.t||"")+" "+num(e.a))});
  if(num(S.debt))o.push("Долг: "+(S.debtDir==="minus"?"я должен ":"мне должны ")+num(S.debt));
  return o.join("\r\n")}
-function exportData(){
- var ok=$("ok"),n=fname();
- try{
-  dl(n+".json","application/json",JSON.stringify({v:2,state:S,names:hist()}));
-  setTimeout(function(){dl(n+".txt","text/plain;charset=utf-8","\ufeff"+txtReport())},600);
-  ok.textContent="Сохранено в «Загрузки»: "+n+".json (для восстановления) и "+n+".txt (отчёт для чтения). Если телефон спросит про несколько загрузок, нажмите «Разрешить».";
- }catch(e){ok.textContent="Не удалось сохранить файл"}}
+var BK="zp_lastbk";
+function lastBk(){try{return +localStorage.getItem(BK)||0}catch(e){return 0}}
+function autoOn(){try{return localStorage.getItem("zp_autobk")!=="0"}catch(e){return true}}
+function hasData(){return !!(S.days.length||S.trips.length||S.exps.length||num(S.debt)||num(S.advance))}
+function bkDue(){return autoOn()&&hasData()&&Date.now()-lastBk()>=7*864e5}
+function isIOS(){var u=navigator.userAgent||"";return /iPad|iPhone|iPod/.test(u)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1)}
+function bkInfo(){
+ var l=lastBk(),c=$("autoBk"),ios=isIOS(),t=ios?"Напоминать о копии раз в неделю":"Автокопия раз в неделю";c.checked=autoOn();
+ $("bkinfo").textContent=autoOn()?t+(l?" · последняя: "+dd(iso(new Date(l))):" · ещё не было"):(ios?"Напоминания выключены":"Автокопия выключена")}
+function remind(){
+ var el=$("bkremind");if(!el)return;
+ var z=0;try{z=+localStorage.getItem("zp_snooze")||0}catch(e){}
+ el.hidden=!(bkDue()&&Date.now()>z)}
+function markBk(){try{localStorage.setItem(BK,String(Date.now()))}catch(e){}bkInfo();remind()}
+function bkFiles(n){
+ return [new File([JSON.stringify({v:2,state:S,names:hist()})],n+".json",{type:"application/json"}),
+         new File(["\ufeff"+txtReport()],n+".txt",{type:"text/plain"})]}
+function saveFiles(auto){
+ var ok=$("ok"),n=auto?"zp-auto-"+iso():fname();
+ function viaDownload(){
+  try{
+   dl(n+".json","application/json",JSON.stringify({v:2,state:S,names:hist()}));
+   setTimeout(function(){dl(n+".txt","text/plain;charset=utf-8","\ufeff"+txtReport())},600);
+   markBk();
+   ok.textContent=(auto?"Автокопия за неделю сохранена в «Загрузки»: ":"Сохранено в «Загрузки»: ")+n+".json (для восстановления) и "+n+".txt (отчёт для чтения). Если телефон спросит про несколько загрузок, нажмите «Разрешить».";
+  }catch(e){ok.textContent="Не удалось сохранить файл"}}
+ if(isIOS()&&!auto&&navigator.share&&navigator.canShare){
+  var fs;try{fs=bkFiles(n)}catch(e){fs=null}
+  if(fs&&navigator.canShare({files:fs})){
+   navigator.share({files:fs,title:"Отчёт ЗП: копия"}).then(function(){
+    markBk();ok.textContent="Копия сохранена: "+n+".json и "+n+".txt"
+   },function(e){
+    if(e&&e.name==="AbortError"){ok.textContent="Сохранение отменено"}else viaDownload()});
+   return}}
+ viaDownload()}
+function exportData(){saveFiles(false)}
+var ARMED=false;
+function armAuto(){
+ if(isIOS()){remind();return}
+ if(ARMED||!bkDue())return;
+ ARMED=true;
+ var h=function(ev){if(ev&&ev.target&&ev.target.closest&&ev.target.closest(".chk"))return;document.removeEventListener("click",h,true);ARMED=false;if(bkDue())saveFiles(true)};
+ document.addEventListener("click",h,true)}
+document.addEventListener("visibilitychange",function(){if(!document.hidden)armAuto()});
+$("autoBk").addEventListener("change",function(ev){try{localStorage.setItem("zp_autobk",ev.target.checked?"1":"0")}catch(e){}bkInfo();armAuto()});
 $("imp").addEventListener("change",function(ev){
  var f=ev.target.files[0],ok=$("ok");if(!f)return;
  var r=new FileReader();
@@ -615,7 +672,9 @@ function offState(){
   }).catch(function(){set("bad","✗ Офлайн недоступен")})}
  chk()}
 window.addEventListener("online",offState);window.addEventListener("offline",offState);
-S=load();renderAll();fillList();offState();
+var FRESH=false;try{FRESH=localStorage.getItem(KEY)===null}catch(e){}
+S=load();renderAll();fillList();offState();bkInfo();armAuto();
+if(FRESH&&!hasData())$("fresh").hidden=false;
 if(navigator.storage&&navigator.storage.persist){navigator.storage.persist().catch(function(){})}
 if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})}
 </script>
