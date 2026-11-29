@@ -115,6 +115,9 @@ details summary{font-weight:700;cursor:pointer}
 .pl{flex:1;text-align:center;min-width:0}
 .pl b{font-size:17px}
 .arr{width:48px;height:48px;flex:none;padding:0;border-radius:14px;border:1px solid var(--ln);background:var(--bg);color:var(--ac);display:flex;align-items:center;justify-content:center}
+.sg{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.sg:empty{display:none;margin:0}
+.sgb{padding:7px 13px;font-size:13px;font-weight:700;border-radius:999px;border:1px solid var(--ln);background:var(--ac2);color:var(--ac);max-width:100%}
 /* ---- значок копирования ---- */
 .rcard{position:relative;margin-top:6px}
 .rcard summary{padding:8px 56px 8px 0}
@@ -328,6 +331,23 @@ function renderCal(){
   h+="</div>";m=new Date(y,mo+1,1)}
  $("cal").innerHTML=h}
 
+/* ---- подсказки названий площадок ---- */
+function allNames(){
+ var out=[],seen={};
+ function add(n){n=(n||"").trim();if(!n)return;var k=n.toLowerCase();if(seen[k])return;seen[k]=1;out.push(n)}
+ S.days.slice().sort(function(a,b){return a.d<b.d?1:a.d>b.d?-1:0}).forEach(function(e){add(e.name)});
+ hist().forEach(add);
+ return out}
+function showSg(i){
+ var box=document.querySelector('[data-sg="'+i+'"]');if(!box||!DR[i])return;
+ var v=(DR[i].name||"").trim().toLowerCase(),list=allNames().filter(function(n){var l=n.toLowerCase();return l!==v&&(!v||l.indexOf(v)>-1)});
+ list.sort(function(a,b){var x=a.toLowerCase().indexOf(v)===0?0:1,y=b.toLowerCase().indexOf(v)===0?0:1;return x-y});
+ var h="";list.slice(0,6).forEach(function(n){h+='<button class="sgb" data-a="pick" data-i="'+i+'" data-n="'+esc(n)+'">'+esc(n)+'</button>'});
+ box.innerHTML=h}
+function clearSg(i){var box=document.querySelector('[data-sg="'+i+'"]');if(box)box.innerHTML=""}
+document.addEventListener("focusin",function(ev){var m=(ev.target.getAttribute&&ev.target.getAttribute("data-p")||"").match(/^draft\.(\d+)\.name$/);if(m)showSg(m[1])});
+document.addEventListener("focusout",function(ev){var m=(ev.target.getAttribute&&ev.target.getAttribute("data-p")||"").match(/^draft\.(\d+)\.name$/);if(m)setTimeout(function(){clearSg(m[1])},300)});
+
 /* ---- окно дня (черновик, сохраняется по «Готово») ---- */
 var DR=[],ORIG="",DISC=false;
 var ASK="Закрыть без сохранения? Введённое в этом окне будет потеряно.";
@@ -337,14 +357,14 @@ function renderSheet(){
  $("shT").textContent=d.toLocaleDateString("ru-RU",{day:"numeric",month:"long",weekday:"long"});
  DR.forEach(function(e,i){
   var pf="draft."+i+".";
-  h+='<div class="ent"><p class="lb">Площадка</p><input list="evnames" placeholder="Название — впишите любое" value="'+esc(e.name)+'" data-p="'+pf+'name" style="margin-bottom:10px"><div class="chips">';
+  h+='<div class="ent"><p class="lb">Площадка</p><input autocomplete="off" autocapitalize="sentences" placeholder="Название — впишите любое" value="'+esc(e.name)+'" data-p="'+pf+'name"><div class="sg" data-sg="'+i+'"></div><div class="chips" style="margin-top:10px">';
   CODES.forEach(function(k){h+='<button class="chip'+(k==="Деж"?" dz":"")+(e.c.indexOf(k)>-1?" on":"")+'" data-a="chip" data-i="'+i+'" data-k="'+k+'">'+k+'</button>'});
   h+='</div><div class="g2" style="margin-bottom:0"><div><p class="lb">Сумма за день</p><input type="number" inputmode="numeric" placeholder="0" value="'+esc(e.a)+'" data-p="'+pf+'a"></div><div><p class="lb">Расходы за день</p><input type="number" inputmode="numeric" placeholder="0" value="'+esc(e.e)+'" data-p="'+pf+'e"></div></div><button class="dl" data-a="delEntry" data-i="'+i+'">Удалить запись</button></div>'});
  $("shB").innerHTML=h}
 function openDay(d){
  cur=d;DR=[];
  S.days.forEach(function(e){if(e.d===d)DR.push(JSON.parse(JSON.stringify(e)))});
- if(!DR.length)DR.push({d:d,name:lastName(d),c:[],a:"",e:"",m:false});
+ if(!DR.length)DR.push({d:d,name:"",c:[],a:"",e:"",m:false});
  ORIG=JSON.stringify(DR);
  renderSheet();$("sheet").classList.add("open");document.body.classList.add("lock");
  try{history.pushState({s:1},"")}catch(e){}}
@@ -420,6 +440,7 @@ document.addEventListener("input",function(ev){
  var p=ev.target.getAttribute("data-p");if(!p)return;
  setPath(p,ev.target.value);
  var m=p.match(/^draft\.(\d+)\.a$/);if(m){var r=DR[m[1]];r.m=num(ev.target.value)!==auto(r)}
+ var nm=p.match(/^draft\.(\d+)\.name$/);if(nm)showSg(nm[1]);
  if(p.indexOf("draft.")!==0)calc()});
 $("sheet").addEventListener("click",function(ev){if(ev.target===$("sheet"))closeBtn()});
 document.addEventListener("click",function(ev){
@@ -429,12 +450,13 @@ document.addEventListener("click",function(ev){
  if(a==="openDay"){openDay(b.dataset.d);return}
  if(a==="close"){closeBtn();return}
  if(a==="save"){commitDay();return}
+ if(a==="pick"){DR[i].name=b.dataset.n;renderSheet();return}
  if(a==="tog"){var g=b.dataset.g,t=b.dataset.t;OPEN[g]=OPEN[g]===t?null:t;renderPanels();return}
  if(a==="theme"){UI.th=b.dataset.v;uiSave();return}
  if(a==="mode"){UI.mode=b.dataset.v;uiSave();return}
  if(a==="pal"){UI.h=+b.dataset.h;UI.s=+b.dataset.s;uiSave();return}
  if(a==="debtDir"){S.debtDir=b.dataset.v;renderDebt();calc();return}
- if(a==="addEntry"){DR.push({d:cur,name:lastName(cur),c:[],a:"",e:"",m:false});renderSheet();return}
+ if(a==="addEntry"){DR.push({d:cur,name:"",c:[],a:"",e:"",m:false});renderSheet();return}
  if(a==="delEntry"){DR.splice(i,1);renderSheet();return}
  if(a==="chip"){var e=DR[i],c=e.c,x=c.indexOf(b.dataset.k);if(x>-1)c.splice(x,1);else c.push(b.dataset.k);if(!e.m)e.a=c.length?String(auto(e)):"";renderSheet();return}
  if(a==="addTrip"){S.trips.push({city:"",dates:"",a:"",pd:"",days:""});renderTrips()}
