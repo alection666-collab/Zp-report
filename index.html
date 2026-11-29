@@ -85,7 +85,8 @@ input[type=date]{min-width:0;max-width:100%;-webkit-appearance:none;appearance:n
 .pri{width:100%;margin-top:10px}
 pre{white-space:pre-wrap;word-break:break-word;font:14px/1.5 ui-monospace,Menlo,monospace;background:var(--bg);border:1px solid var(--ln);border-radius:10px;padding:10px;margin:8px 0 0}
 details summary{font-weight:700;cursor:pointer}
-.ok{color:var(--ac);font-size:14px;margin-top:6px;min-height:20px}
+.ok{color:var(--ac);font-size:14px;margin-top:10px;padding:9px 12px;border-radius:10px;background:var(--ac2);border:1px solid var(--ln);cursor:pointer}
+.ok[hidden]{display:none}
 #sheet{position:fixed;inset:0;z-index:50;display:none;background:rgba(0,0,0,.5);align-items:flex-end;justify-content:center}
 #sheet.open{display:flex}
 .sh{background:var(--shbg,var(--bg));width:100%;max-width:560px;max-height:92%;overflow:auto;border-radius:20px 20px 0 0;padding:14px 14px calc(16px + env(safe-area-inset-bottom,0px))}
@@ -290,7 +291,7 @@ button:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.30),0 2px
 </div>
 <label class="chk"><input type="checkbox" id="autoBk"><span id="bkinfo"></span></label>
 <input type="file" id="imp" accept=".json,application/json" hidden>
-<div class="ok" id="ok"></div>
+<div class="ok" id="ok" hidden></div>
 <div class="card rcard"><details><summary>Текст отчёта</summary><pre id="rep"></pre></details>
   <button class="ic" data-a="copy" aria-label="Скопировать отчёт" title="Скопировать отчёт">
     <svg class="i1" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2.5"/><path d="M5 15V6.5A2.5 2.5 0 0 1 7.5 4H15"/></svg>
@@ -553,6 +554,13 @@ function txtReport(){
  S.exps.forEach(function(e){if(num(e.a))o.push("Расход: "+(e.d?e.d+" ":"")+(e.t||"")+" "+num(e.a))});
  if(num(S.debt))o.push("Долг: "+(S.debtDir==="minus"?"я должен ":"мне должны ")+num(S.debt));
  return o.join("\r\n")}
+var NT;
+function note(msg){
+ var el=$("ok");clearTimeout(NT);
+ el.textContent=msg||"";el.hidden=!msg;
+ if(msg)NT=setTimeout(function(){el.textContent="";el.hidden=true},(msg.length<45?8:60)*1000)}
+var OK={set textContent(v){note(v)},get textContent(){return $("ok").textContent}};
+$("ok").addEventListener("click",function(){note("")});
 var BK="zp_lastbk";
 function lastBk(){try{return +localStorage.getItem(BK)||0}catch(e){return 0}}
 function autoOn(){try{return localStorage.getItem("zp_autobk")!=="0"}catch(e){return true}}
@@ -571,7 +579,7 @@ function bkFiles(n){
  return [new File([JSON.stringify({v:2,state:S,names:hist()})],n+".json",{type:"application/json"}),
          new File(["\ufeff"+txtReport()],n+".txt",{type:"text/plain"})]}
 function saveFiles(auto){
- var ok=$("ok"),n=auto?"zp-auto-"+iso():fname();
+ var ok=OK,n=auto?"zp-auto-"+iso():fname();
  function viaDownload(){
   try{
    dl(n+".json","application/json",JSON.stringify({v:2,state:S,names:hist()}));
@@ -599,7 +607,7 @@ function armAuto(){
 document.addEventListener("visibilitychange",function(){if(!document.hidden)armAuto()});
 $("autoBk").addEventListener("change",function(ev){try{localStorage.setItem("zp_autobk",ev.target.checked?"1":"0")}catch(e){}bkInfo();armAuto()});
 $("imp").addEventListener("change",function(ev){
- var f=ev.target.files[0],ok=$("ok");if(!f)return;
+ var f=ev.target.files[0],ok=OK;if(!f)return;
  var r=new FileReader();
  r.onload=function(){try{
   var d=JSON.parse(r.result);if(!d.state||!(d.state.days||d.state.events))throw 0;
@@ -610,7 +618,7 @@ $("imp").addEventListener("change",function(ev){
  }catch(e){ok.textContent="Это не файл копии. Выберите файл с расширением .json"}ev.target.value=""};
  r.readAsText(f)});
 function copyText(t){
- var ok=$("ok");
+ var ok=OK;
  function fb(){var ta=document.createElement("textarea");ta.value=t;ta.style.position="fixed";ta.style.opacity="0";document.body.appendChild(ta);ta.select();var r=false;try{r=document.execCommand("copy")}catch(e){}document.body.removeChild(ta);ok.textContent=r?"Отчёт скопирован":"Не удалось скопировать — откройте «Текст отчёта» и выделите вручную"}
  try{navigator.clipboard.writeText(t).then(function(){ok.textContent="Отчёт скопирован"},fb)}catch(e){fb()}}
 
