@@ -326,7 +326,7 @@ function fmt(n){return Math.round(n).toLocaleString("ru-RU")}
 function esc(s){return String(s||"").replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;")}
 function dd(s,short){if(!s)return"";var p=s.split("-");return p[2]+"."+p[1]+"."+(short?p[0].slice(2):p[0])}
 function defRates(){return{"М":5000,"П":15000,"Д":5000,"Деж":10000}}
-function defPeriod(){var d=new Date(),y=d.getFullYear(),m=d.getMonth();return d.getDate()<=15?{from:iso(new Date(y,m,1)),to:iso(new Date(y,m,15))}:{from:iso(new Date(y,m,16)),to:iso(new Date(y,m+1,0))}}
+function defPeriod(){var d=new Date(),y=d.getFullYear(),m=d.getMonth();return{from:iso(new Date(y,m,1)),to:iso(new Date(y,m+1,0))}}
 function fresh(){var p=defPeriod();return{from:p.from,to:p.to,days:[],trips:[],exps:[],debt:"",debtDir:"plus",rates:defRates()}}
 function fix(o){
  o.rates=o.rates||defRates();o.debtDir=o.debtDir||"plus";o.trips=o.trips||[];o.exps=o.exps||[];o.days=o.days||[];
