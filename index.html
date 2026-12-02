@@ -278,6 +278,8 @@ button:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.30),0 2px
   <p class="lb">Аванс — сумма, которую вы уже взяли</p>
   <input type="number" inputmode="numeric" placeholder="Сумма аванса" data-p="advance">
   <div class="sub">Вычитается из итога и показывается в отчёте после долга.</div>
+  <label class="chk"><input type="checkbox" id="advClr"><span>Не переносить на следующий месяц</span></label>
+  <div class="sub" style="text-align:left;margin-top:6px">Если включено, при переходе на следующий месяц аванс обнулится и в итог не войдёт.</div>
 </div></div>
 
 <div class="sum" id="sum"></div>
@@ -327,9 +329,9 @@ function esc(s){return String(s||"").replace(/&/g,"&amp;").replace(/"/g,"&quot;"
 function dd(s,short){if(!s)return"";var p=s.split("-");return p[2]+"."+p[1]+"."+(short?p[0].slice(2):p[0])}
 function defRates(){return{"М":5000,"П":15000,"Д":5000,"Деж":10000}}
 function defPeriod(){var d=new Date(),y=d.getFullYear(),m=d.getMonth();return{from:iso(new Date(y,m,1)),to:iso(new Date(y,m+1,0))}}
-function fresh(){var p=defPeriod();return{from:p.from,to:p.to,days:[],trips:[],exps:[],debt:"",debtDir:"plus",rates:defRates()}}
+function fresh(){var p=defPeriod();return{from:p.from,to:p.to,days:[],trips:[],exps:[],debt:"",debtDir:"plus",advClr:true,rates:defRates()}}
 function fix(o){
- o.rates=o.rates||defRates();o.debtDir=o.debtDir||"plus";o.trips=o.trips||[];o.exps=o.exps||[];o.days=o.days||[];
+ o.rates=o.rates||defRates();if(o.advClr===undefined)o.advClr=true;o.debtDir=o.debtDir||"plus";o.trips=o.trips||[];o.exps=o.exps||[];o.days=o.days||[];
  if(o.events){o.events.forEach(function(e){e.rows.forEach(function(r){if(!r.a&&!(r.c&&r.c.length)&&!r.e)return;o.days.push({d:r.d||o.from,name:e.name||"",c:r.c||[],a:r.a||"",e:r.e||"",m:!!r.m})})});delete o.events}
  return o}
 function load(){try{var v=localStorage.getItem(KEY);if(v)return fix(JSON.parse(v))}catch(e){}return fresh()}
@@ -370,6 +372,8 @@ function shiftPeriod(dir){
  else if(same&&da===1&&db===15){if(dir>0){f=new Date(y,m,16);t=new Date(y,m+1,0)}else{f=new Date(y,m-1,16);t=new Date(y,m,0)}}
  else if(same&&da===16&&db===last){if(dir>0){f=new Date(y,m+1,1);t=new Date(y,m+1,15)}else{f=new Date(y,m,1);t=new Date(y,m,15)}}
  else{var n=Math.round((b-a)/864e5)+1;f=new Date(y,m,da+dir*n);t=new Date(b.getFullYear(),b.getMonth(),db+dir*n)}
+ var ym=function(d){return d.getFullYear()*12+d.getMonth()};
+ if(dir>0&&S.advClr&&num(S.advance)&&ym(f)>(S.advM==null?ym(a):S.advM)){S.advance="";document.querySelector('[data-p="advance"]').value="";note("Аванс обнулён: начался новый месяц")}
  S.from=iso(f);S.to=iso(t);
  document.querySelector('[data-p="from"]').value=S.from;document.querySelector('[data-p="to"]').value=S.to;
  calc()}
@@ -507,6 +511,7 @@ function setPath(path,v){var p=path.split("."),o=path.indexOf("draft.")===0?{dra
 document.addEventListener("input",function(ev){
  var p=ev.target.getAttribute("data-p");if(!p)return;
  setPath(p,ev.target.value);
+ if(p==="advance"&&S.from){var af=pd(S.from);S.advM=af.getFullYear()*12+af.getMonth()}
  var m=p.match(/^draft\.(\d+)\.a$/);if(m){var r=DR[m[1]];r.m=num(ev.target.value)!==auto(r)}
  var nm=p.match(/^draft\.(\d+)\.name$/);if(nm)showSg(nm[1]);
  if(p.indexOf("draft.")!==0)calc()});
@@ -561,6 +566,7 @@ function note(msg){
  if(msg)NT=setTimeout(function(){el.textContent="";el.hidden=true},(msg.length<45?8:60)*1000)}
 var OK={set textContent(v){note(v)},get textContent(){return $("ok").textContent}};
 $("ok").addEventListener("click",function(){note("")});
+$("advClr").addEventListener("change",function(ev){S.advClr=ev.target.checked;calc()});
 var BK="zp_lastbk";
 function lastBk(){try{return +localStorage.getItem(BK)||0}catch(e){return 0}}
 function autoOn(){try{return localStorage.getItem("zp_autobk")!=="0"}catch(e){return true}}
@@ -665,6 +671,7 @@ function renderAll(){
  document.querySelector('[data-p="to"]').value=S.to;
  document.querySelector('[data-p="debt"]').value=S.debt;
  document.querySelector('[data-p="advance"]').value=S.advance||"";
+ $("advClr").checked=!!S.advClr;
  CODES.forEach(function(k){document.querySelector('[data-p="rates.'+k+'"]').value=S.rates[k]});
  renderTrips();renderExps();renderDebt();renderUI();renderPanels();calc()}
 
