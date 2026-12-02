@@ -197,11 +197,12 @@ button:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.30),0 2px
   <div class="pn" data-pn="rates" data-g="c" hidden><div class="card">
     <p class="lb">Автосумма при нажатии на кнопку</p>
     <div class="g2 g4" style="margin:0">
-     <div><p class="lb">М — монтаж</p><input type="number" inputmode="numeric" data-p="rates.М"></div>
-     <div><p class="lb">П — пультовая</p><input type="number" inputmode="numeric" data-p="rates.П"></div>
-     <div><p class="lb">Д — демонтаж</p><input type="number" inputmode="numeric" data-p="rates.Д"></div>
-     <div><p class="lb">Деж — дежурный</p><input type="number" inputmode="numeric" data-p="rates.Деж"></div>
+     <div><p class="lb">М — монтаж</p><input type="number" inputmode="numeric" data-p="pd.rates.М"></div>
+     <div><p class="lb">П — пультовая</p><input type="number" inputmode="numeric" data-p="pd.rates.П"></div>
+     <div><p class="lb">Д — демонтаж</p><input type="number" inputmode="numeric" data-p="pd.rates.Д"></div>
+     <div><p class="lb">Деж — дежурный</p><input type="number" inputmode="numeric" data-p="pd.rates.Деж"></div>
     </div>
+    <button class="pri" data-a="pdone" data-t="rates">Готово</button>
   </div></div>
   <div class="pn" data-pn="ui" data-g="c" hidden><div class="card">
     <p class="lb">Тема</p>
@@ -256,13 +257,15 @@ button:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.30),0 2px
 </div>
 <div class="pn" data-pn="trips" data-g="b" hidden>
   <div id="trips"></div>
-  <button class="add" data-a="addTrip" style="margin-bottom:12px">+ Командировка</button>
+  <button class="add" data-a="addTrip">+ Командировка</button>
+  <button class="pri" data-a="pdone" data-t="trips" style="margin-bottom:12px">Готово</button>
 </div>
 <div class="pn" data-pn="exps" data-g="b" hidden><div class="card">
   <p class="lb">Прочие расходы (билеты, такси…)</p>
   <div id="exps"></div>
   <button class="add" data-a="addExp">+ Расход</button>
   <div class="sub" id="expSub"></div>
+  <button class="pri" data-a="pdone" data-t="exps">Готово</button>
 </div></div>
 
 <div class="pn" data-pn="debt" data-g="b" hidden><div class="card">
@@ -271,15 +274,17 @@ button:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.30),0 2px
     <button class="seg" data-a="debtDir" data-v="plus">Мне должны (+)</button>
     <button class="seg minus" data-a="debtDir" data-v="minus">Я должен (−)</button>
   </div>
-  <input type="number" inputmode="numeric" placeholder="Сумма долга" data-p="debt">
+  <input type="number" inputmode="numeric" placeholder="Сумма долга" data-p="pd.debt">
+  <button class="pri" data-a="pdone" data-t="debt">Готово</button>
 </div></div>
 
 <div class="pn" data-pn="advance" data-g="b" hidden><div class="card">
-  <p class="lb">Аванс — сумма, которую вы уже взяли</p>
-  <input type="number" inputmode="numeric" placeholder="Сумма аванса" data-p="advance">
+  <p class="lb" id="advLbl">Аванс — сумма, которую вы уже взяли</p>
+  <input type="number" inputmode="numeric" placeholder="Сумма аванса" data-p="pd.advance">
   <div class="sub">Вычитается из итога и показывается в отчёте после долга.</div>
   <label class="chk"><input type="checkbox" id="advClr"><span>Не переносить на следующий месяц</span></label>
-  <div class="sub" style="text-align:left;margin-top:6px">Если включено, при переходе на следующий месяц аванс обнулится и в итог не войдёт.</div>
+  <div class="sub" style="text-align:left;margin-top:6px">Если включено, в следующем месяце аванс не учитывается, а при возврате в этот месяц возвращается.</div>
+  <button class="pri" data-a="pdone" data-t="advance">Готово</button>
 </div></div>
 
 <div class="sum" id="sum"></div>
@@ -336,7 +341,16 @@ function advFor(o){
  if(o.advClr)return k in m?m[k]:"";
  var best=null;Object.keys(m).forEach(function(x){if(x<=k&&(best===null||x>best))best=x});
  return best===null?"":m[best]}
-function setAdvInput(){document.querySelector('[data-p="advance"]').value=S.advance||""}
+function curPeriodLike(o){
+ var d=new Date(),y=d.getFullYear(),m=d.getMonth(),a=o.from?pd(o.from):null,b=o.to?pd(o.to):null,semi=false;
+ if(a&&b&&a.getFullYear()===b.getFullYear()&&a.getMonth()===b.getMonth()){
+  var last=new Date(b.getFullYear(),b.getMonth()+1,0).getDate();
+  semi=(a.getDate()===1&&b.getDate()===15)||(a.getDate()===16&&b.getDate()===last)}
+ if(semi)return d.getDate()<=15?{from:iso(new Date(y,m,1)),to:iso(new Date(y,m,15))}:{from:iso(new Date(y,m,16)),to:iso(new Date(y,m+1,0))};
+ return{from:iso(new Date(y,m,1)),to:iso(new Date(y,m+1,0))}}
+function gotoCurrentPeriod(){
+ var c=curPeriodLike(S);S.from=c.from;S.to=c.to;S.advance=advFor(S)}
+function setAdvInput(){if(OPEN.b==="advance")pOpen("advance")}
 function fix(o){
  o.rates=o.rates||defRates();if(o.advClr===undefined)o.advClr=true;
  if(!o.advMap){o.advMap={};if(num(o.advance)&&o.from){var ak=mk(o.from);if(o.advM!=null){ak=Math.floor(o.advM/12)+"-"+String(o.advM%12+1).padStart(2,"0")}o.advMap[ak]=o.advance}}
@@ -467,9 +481,40 @@ window.addEventListener("popstate",function(){
 document.addEventListener("keydown",function(ev){if(ev.key==="Escape"&&cur)closeBtn()});
 
 /* ---- командировки и расходы ---- */
+/* ---- разделы с подтверждением «Готово» ---- */
+var PD={},PORIG={};
+var PANELKEYS={trips:["trips"],exps:["exps"],debt:["debt","debtDir"],advance:["advance","advClr"],rates:["rates"]};
+var ASKP="Закрыть без сохранения? Изменения в этом разделе будут потеряны.";
+function pcopy(v){return JSON.parse(JSON.stringify(v===undefined?"":v))}
+function pSnap(t){return JSON.stringify(PANELKEYS[t].map(function(k){return PD[k]}))}
+function pdirty(t){return !!(PANELKEYS[t]&&(t in PORIG)&&pSnap(t)!==PORIG[t])}
+function pOpen(t){
+ if(!PANELKEYS[t])return;
+ PANELKEYS[t].forEach(function(k){PD[k]=pcopy(S[k])});
+ PORIG[t]=pSnap(t);fillPanel(t)}
+function pClose(t){delete PORIG[t]}
+function updDraftLabels(){
+ (PD.trips||[]).forEach(function(t,i){var el=document.querySelector('[data-sub="t'+i+'"]');if(el)el.textContent="Итого: "+fmt(tripSum(t))+" ₽"});
+ var es=(PD.exps||[]).reduce(function(s,e){return s+num(e.a)},0);
+ $("expSub").textContent=(PD.exps&&PD.exps.length)?"Прочие расходы: "+fmt(es)+" ₽":""}
+function fillPanel(t){
+ if(t==="trips")renderTrips();
+ else if(t==="exps")renderExps();
+ else if(t==="debt"){document.querySelector('[data-p="pd.debt"]').value=PD.debt||"";renderDebt()}
+ else if(t==="advance"){
+  document.querySelector('[data-p="pd.advance"]').value=PD.advance||"";
+  $("advClr").checked=!!PD.advClr;
+  var d=pd(S.from||iso());$("advLbl").textContent="Аванс за "+MONTHS[d.getMonth()].toLowerCase()+" "+d.getFullYear()}
+ else if(t==="rates"){CODES.forEach(function(k){document.querySelector('[data-p="pd.rates.'+k+'"]').value=PD.rates[k]})}
+ updDraftLabels()}
+function commitPanel(t){
+ PANELKEYS[t].forEach(function(k){S[k]=pcopy(PD[k])});
+ if(t==="advance"){S.advMap=S.advMap||{};S.advMap[mk(S.from)]=S.advance;S.advance=advFor(S)}
+ pClose(t);OPEN[t==="rates"?"c":"b"]=null;
+ renderPanels();calc();note("Сохранено")}
 function renderTrips(){
  var h="";
- S.trips.forEach(function(t,i){var p="trips."+i+".";
+ (PD.trips||[]).forEach(function(t,i){var p="pd.trips."+i+".";
   h+='<div class="card"><div class="hd"><h2>Командировка</h2><button class="x" data-a="delTrip" data-i="'+i+'" aria-label="Удалить">×</button></div>'+
   '<div class="g2"><div><p class="lb">Город</p><input value="'+esc(t.city)+'" placeholder="Питер" data-p="'+p+'city"></div><div><p class="lb">Даты</p><input value="'+esc(t.dates)+'" placeholder="14-15" data-p="'+p+'dates"></div></div>'+
   '<div class="g2"><div><p class="lb">Оплата</p><input type="number" inputmode="numeric" value="'+esc(t.a)+'" data-p="'+p+'a"></div><div></div></div>'+
@@ -478,20 +523,18 @@ function renderTrips(){
  $("trips").innerHTML=h}
 function renderExps(){
  var h="";
- S.exps.forEach(function(e,i){var p="exps."+i+".";
+ (PD.exps||[]).forEach(function(e,i){var p="pd.exps."+i+".";
   h+='<div class="r"><input style="width:84px;flex:none" placeholder="дата" value="'+esc(e.d)+'" data-p="'+p+'d"><input placeholder="Билеты, такси…" value="'+esc(e.t)+'" data-p="'+p+'t"><input class="amt" type="number" inputmode="numeric" placeholder="сумма" value="'+esc(e.a)+'" data-p="'+p+'a"><button class="x" data-a="delExp" data-i="'+i+'" aria-label="Удалить">×</button></div>'});
  $("exps").innerHTML=h}
 
 /* ---- итоги и отчёт ---- */
 function calc(){
  var fr=$("fresh");if(fr&&hasData())fr.hidden=true;
- S.trips.forEach(function(t,i){var el=document.querySelector('[data-sub="t'+i+'"]');if(el)el.textContent="Итого: "+fmt(tripSum(t))+" ₽"});
  var T=totals(),es=S.exps.reduce(function(s,e){return s+num(e.a)},0);
  $("bTrips").innerHTML="Командировка"+(S.trips.length?"<small>"+S.trips.length+"</small>":"");
  $("bExps").innerHTML="Расходы"+(es?"<small>"+fmt(es)+"</small>":"");
  $("bAdv").innerHTML='<span class="al">'+document.getElementById("bAdv").querySelector(".coin").outerHTML+"Аванс</span>"+(T.adv?"<small>−"+fmt(T.adv)+"</small>":"");
  $("bDebt").innerHTML="Долг"+(T.d?"<small>"+(T.d>0?"+":"−")+fmt(Math.abs(T.d))+"</small>":"");
- $("expSub").textContent=S.exps.length?"Прочие расходы: "+fmt(S.exps.reduce(function(s,e){return s+num(e.a)},0))+" ₽":"";
  $("sum").innerHTML='<div class="per">Период: '+(dd(S.from,1)||"…")+' – '+(dd(S.to,1)||"…")+'</div>'+
   '<div class="row"><span>Работа</span><b>'+fmt(T.w)+'</b></div><div class="row"><span>Расходы</span><b>'+fmt(T.x)+'</b></div><div class="row"><span>Долг ('+(S.debtDir==="minus"?"я должен":"мне должны")+')</span><b>'+fmt(T.d)+'</b></div>'+(T.adv?'<div class="row"><span>Аванс</span><b>−'+fmt(T.adv)+'</b></div>':'')+
   '<div class="row" style="border-top:1px solid rgba(255,255,255,.25);margin-top:6px;padding-top:10px"><span>'+(T.t>=0?"Мне должны":"Я должен")+'</span></div><span class="big">'+fmt(Math.abs(T.t))+' ₽</span>';
@@ -517,11 +560,11 @@ function report(){
  return o.join("\n")}
 
 /* ---- события ---- */
-function setPath(path,v){var p=path.split("."),o=path.indexOf("draft.")===0?{draft:DR}:S;for(var i=0;i<p.length-1;i++)o=o[p[i]];o[p[p.length-1]]=v}
+function setPath(path,v){var p=path.split("."),o=path.indexOf("draft.")===0?{draft:DR}:path.indexOf("pd.")===0?{pd:PD}:S;for(var i=0;i<p.length-1;i++)o=o[p[i]];o[p[p.length-1]]=v}
 document.addEventListener("input",function(ev){
  var p=ev.target.getAttribute("data-p");if(!p)return;
  setPath(p,ev.target.value);
- if(p==="advance"){S.advMap[mk(S.from)]=ev.target.value}
+ if(p.indexOf("pd.")===0){updDraftLabels();return}
  if(p==="from"){S.advance=advFor(S);setAdvInput()}
  var m=p.match(/^draft\.(\d+)\.a$/);if(m){var r=DR[m[1]];r.m=num(ev.target.value)!==auto(r)}
  var nm=p.match(/^draft\.(\d+)\.name$/);if(nm)showSg(nm[1]);
@@ -537,18 +580,24 @@ document.addEventListener("click",function(ev){
  if(a==="close"){closeBtn();return}
  if(a==="save"){commitDay();return}
  if(a==="pick"){DR[i].name=b.dataset.n;renderSheet();return}
- if(a==="tog"){var g=b.dataset.g,t=b.dataset.t;OPEN[g]=OPEN[g]===t?null:t;renderPanels();return}
+ if(a==="tog"){
+  var g=b.dataset.g,t=b.dataset.t,cu=OPEN[g];
+  if(cu&&PANELKEYS[cu]){if(pdirty(cu)&&!confirm(ASKP))return;pClose(cu)}
+  OPEN[g]=cu===t?null:t;
+  if(OPEN[g]&&PANELKEYS[OPEN[g]])pOpen(OPEN[g]);
+  renderPanels();return}
+ if(a==="pdone"){commitPanel(b.dataset.t);return}
  if(a==="theme"){UI.th=b.dataset.v;uiSave();return}
  if(a==="mode"){UI.mode=b.dataset.v;uiSave();return}
  if(a==="pal"){UI.h=+b.dataset.h;UI.s=+b.dataset.s;uiSave();return}
- if(a==="debtDir"){S.debtDir=b.dataset.v;renderDebt();calc();return}
+ if(a==="debtDir"){PD.debtDir=b.dataset.v;renderDebt();return}
  if(a==="addEntry"){DR.push({d:cur,name:"",c:[],a:"",e:"",m:false});renderSheet();return}
  if(a==="delEntry"){DR.splice(i,1);renderSheet();return}
  if(a==="chip"){var e=DR[i],c=e.c,x=c.indexOf(b.dataset.k);if(x>-1)c.splice(x,1);else c.push(b.dataset.k);if(!e.m)e.a=c.length?String(auto(e)):"";renderSheet();return}
- if(a==="addTrip"){S.trips.push({city:"",dates:"",a:"",pd:"",days:""});renderTrips()}
- else if(a==="delTrip"){S.trips.splice(i,1);renderTrips()}
- else if(a==="addExp"){S.exps.push({d:"",t:"",a:""});renderExps()}
- else if(a==="delExp"){S.exps.splice(i,1);renderExps()}
+ if(a==="addTrip"){PD.trips.push({city:"",dates:"",a:"",pd:"",days:""});renderTrips();updDraftLabels();return}
+ else if(a==="delTrip"){PD.trips.splice(i,1);renderTrips();updDraftLabels();return}
+ else if(a==="addExp"){PD.exps.push({d:"",t:"",a:""});renderExps();updDraftLabels();return}
+ else if(a==="delExp"){PD.exps.splice(i,1);renderExps();updDraftLabels();return}
  else if(a==="copy"){copyText(report());b.classList.add("done");setTimeout(function(){b.classList.remove("done")},1600);return}
  else if(a==="export"){exportData();return}
  else if(a==="import"){$("imp").click();return}
@@ -577,7 +626,7 @@ function note(msg){
  if(msg)NT=setTimeout(function(){el.textContent="";el.hidden=true},(msg.length<45?8:60)*1000)}
 var OK={set textContent(v){note(v)},get textContent(){return $("ok").textContent}};
 $("ok").addEventListener("click",function(){note("")});
-$("advClr").addEventListener("change",function(ev){S.advClr=ev.target.checked;S.advance=advFor(S);setAdvInput();calc()});
+$("advClr").addEventListener("change",function(ev){PD.advClr=ev.target.checked});
 var BK="zp_lastbk";
 function lastBk(){try{return +localStorage.getItem(BK)||0}catch(e){return 0}}
 function autoOn(){try{return localStorage.getItem("zp_autobk")!=="0"}catch(e){return true}}
@@ -621,7 +670,13 @@ function armAuto(){
  ARMED=true;
  var h=function(ev){if(ev&&ev.target&&ev.target.closest&&ev.target.closest(".chk"))return;document.removeEventListener("click",h,true);ARMED=false;if(bkDue())saveFiles(true)};
  document.addEventListener("click",h,true)}
-document.addEventListener("visibilitychange",function(){if(!document.hidden)armAuto()});
+var HIDAT=0;
+document.addEventListener("visibilitychange",function(){
+ if(document.hidden){HIDAT=Date.now();return}
+ armAuto();
+ if(HIDAT&&Date.now()-HIDAT>30*60*1000&&!cur){
+  gotoCurrentPeriod();renderAll();if(OPEN.b==="advance")pOpen("advance")}
+ HIDAT=0});
 $("autoBk").addEventListener("change",function(ev){try{localStorage.setItem("zp_autobk",ev.target.checked?"1":"0")}catch(e){}bkInfo();armAuto()});
 $("imp").addEventListener("change",function(ev){
  var f=ev.target.files[0],ok=OK;if(!f)return;
@@ -629,7 +684,7 @@ $("imp").addEventListener("change",function(ev){
  r.onload=function(){try{
   var d=JSON.parse(r.result);if(!d.state||!(d.state.days||d.state.events))throw 0;
   if(!confirm("Заменить текущие данные данными из файла?"))return;
-  S=fix(d.state);
+  S=fix(d.state);PD={};PORIG={};OPEN.b=null;OPEN.c=null;
   try{localStorage.setItem("zp_names",JSON.stringify(d.names||[]))}catch(e){}
   renderAll();fillList();ok.textContent="Данные восстановлены";
  }catch(e){ok.textContent="Это не файл копии. Выберите файл с расширением .json"}ev.target.value=""};
@@ -639,7 +694,7 @@ function copyText(t){
  function fb(){var ta=document.createElement("textarea");ta.value=t;ta.style.position="fixed";ta.style.opacity="0";document.body.appendChild(ta);ta.select();var r=false;try{r=document.execCommand("copy")}catch(e){}document.body.removeChild(ta);ok.textContent=r?"Отчёт скопирован":"Не удалось скопировать — откройте «Текст отчёта» и выделите вручную"}
  try{navigator.clipboard.writeText(t).then(function(){ok.textContent="Отчёт скопирован"},fb)}catch(e){fb()}}
 
-function renderDebt(){var l=document.querySelectorAll('[data-a="debtDir"]');for(var i=0;i<l.length;i++)l[i].classList.toggle("on",l[i].dataset.v===S.debtDir)}
+function renderDebt(){var l=document.querySelectorAll('[data-a="debtDir"]');for(var i=0;i<l.length;i++)l[i].classList.toggle("on",l[i].dataset.v===(PD.debtDir||S.debtDir))}
 var PALS=[["Бирюза",175,100],["Синий",215,100],["Фиолет",265,100],["Роза",335,100],["Зелёный",140,100],["Графит",210,0]];
 function uiSave(){try{localStorage.setItem("zp_ui",JSON.stringify(UI))}catch(e){}applyUI();renderUI()}
 var SV='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice">';
@@ -680,10 +735,6 @@ function renderPanels(){var i,l=document.querySelectorAll("[data-pn]");
 function renderAll(){
  document.querySelector('[data-p="from"]').value=S.from;
  document.querySelector('[data-p="to"]').value=S.to;
- document.querySelector('[data-p="debt"]').value=S.debt;
- document.querySelector('[data-p="advance"]').value=S.advance||"";
- $("advClr").checked=!!S.advClr;
- CODES.forEach(function(k){document.querySelector('[data-p="rates.'+k+'"]').value=S.rates[k]});
  renderTrips();renderExps();renderDebt();renderUI();renderPanels();calc()}
 
 function offState(){
@@ -699,7 +750,7 @@ function offState(){
  chk()}
 window.addEventListener("online",offState);window.addEventListener("offline",offState);
 var FRESH=false;try{FRESH=localStorage.getItem(KEY)===null}catch(e){}
-S=load();renderAll();fillList();offState();bkInfo();armAuto();
+S=load();gotoCurrentPeriod();renderAll();fillList();offState();bkInfo();armAuto();
 if(FRESH&&!hasData())$("fresh").hidden=false;
 if(navigator.storage&&navigator.storage.persist){navigator.storage.persist().catch(function(){})}
 if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})}
